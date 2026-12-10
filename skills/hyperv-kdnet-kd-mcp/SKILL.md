@@ -1,6 +1,6 @@
 ---
 name: hyperv-kdnet-kd-mcp
-description: Mandatory setup and usage guide for kernel-debugging a Hyper-V VM from the same host over KDNET using the kd-mcp tools (originsec/kd-mcp). Covers manual one-time VM/network/bcdedit setup that must be done interactively BEFORE any kd-mcp attach, elevation requirements, zombie kd handling, and the hard rule to never retarget KDNet to a different port unprompted. Use whenever the user wants to set up, validate, or re-establish kernel debugging against Win11Poc (or any Hyper-V target) with kd/windbg/kd-mcp.
+description: Mandatory setup and usage guide for kernel-debugging a Hyper-V VM from the same host over KDNET using the kd-mcp tools (originsec/kd-mcp). Covers manual one-time VM creation, guest OS .iso installation (hardware minimums + Shift+F10 LabConfig TPM/SecureBoot bypass), VM/network/bcdedit setup that must be done interactively BEFORE any kd-mcp attach, elevation requirements, zombie kd handling, and the hard rule to never retarget KDNet to a different port unprompted. Use whenever the user wants to set up, validate, or re-establish kernel debugging against Win11Poc (or any Hyper-V target) with kd/windbg/kd-mcp.
 ---
 
 # Hyper-V Kernel Debug from Same Host (KDNET + kd-mcp)
@@ -20,6 +20,28 @@ Reference tool: https://github.com/originsec/kd-mcp
 ## 1. Create the VM with Secure Boot disabled
 
 KDNET debugging requires Secure Boot off on the target VM.
+
+### 1a. Installing the guest OS from .iso (Win11 / Win Server)
+
+Before launching setup, the Gen-2 VM needs these minimums or Windows will refuse
+to install:
+
+- **At least 2 vCPUs** and **at least 64 GB storage** on the virtual disk
+- **Security → Enable Secure Boot: unchecked** and **Enable Trusted Platform Module
+  (TPM): unchecked** (VM Settings → Security)
+
+If setup throws the "This PC can't run Windows 11" / TPM–Secure Boot hardware
+requirement error, press **Shift+F10** on the first setup screen to open a command
+prompt and add the LabConfig bypasses:
+
+```bat
+reg add HKLM\SYSTEM\Setup\LabConfig /v BypassTPMCheck /t REG_DWORD /d 1 /f
+reg add HKLM\SYSTEM\Setup\LabConfig /v BypassSecureBootCheck /t REG_DWORD /d 1 /f
+```
+
+Close the prompt and click the setup retry/back button — the install proceeds
+past the hardware checks. Keep these two commands in mind whenever a fresh .iso
+install or re-install stalls on secure-boot/TPM requirements.
 
 ## 2. Define an external virtual switch and attach it to the VM
 
