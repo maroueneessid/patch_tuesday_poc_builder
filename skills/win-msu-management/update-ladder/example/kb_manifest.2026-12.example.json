@@ -1,0 +1,70 @@
+{
+  "_comment": "Baseline-pinning targets for update-ladder. Only KB ids grounded in this workspace's files (cvrf XML, kb CSVs, cve_file_mapping.md, cves_2026_Dec.md) are entered as facts. Unverified fields use fill_in: true and must be completed from the month's CVRF product section before use.",
+  "_grounding_notes": {
+    "KB5135566": "Dec 8 2026 LCU - OS Builds 26100/26200/26300.10248 (cves_2026_Dec.md)",
+    "KB5135565": "Dec 8 2026 SSU - 26100.10248 (cves_2026_Dec.md)",
+    "KB5132061": "Nov 10 2026 LCU (referenced in cves_2026_Dec.md release notes)",
+    "KB5132057": "Nov 19 2026 preview (non-security) LCU - analysis baseline for dec_changes_nov19_to_dec8.md (cve_file_mapping.md)",
+    "KB5132056": "Previous SSU - 26100.10068 (cve_file_mapping.md line ~73)",
+    "KB5127648": "Oct 13 2026 LCU (cves_2026_Dec.md / cve_file_mapping.md)"
+  },
+  "build_family": {
+    "os_builds": [26100, 26200, 26300],
+    "windows_11": true
+  },
+  "baselines": {
+    "2026-12_previous_security_nov10_lcu": {
+      "description": "Version just before Dec 2026 month, security-only: Nov 10 2026 LCU KB5132061 (bundles SSU KB5132688). Nov 19 preview KB5132057 NOT applied. Facts grounded from support.microsoft.com/help/5132061 + WU COM evidence 2026-12-10.",
+      "sku_client_win11": {
+        "ssu_kb": { "value": "KB5132688", "note": "bundled inside LCU KB5132061 (26100.9971); standalone prior SSU row KB5132056@10068 exists from later releases and is NOT needed for this baseline" },
+        "lcu_kb": "KB5132061",
+        "expected_ubr": 9974,
+        "expected_ubr_note": "official: OS Builds 26300.9974, 26200.9974, 26100.9974 (KB help page, 2026-12-10 fetch)",
+        "checkpoint_cu": { "kb": "KB5043080", "msu_x64": "windows11.0-kb5043080-x64_953449672073f8fb99badb4cc6d5d7849b9c83e8.msu", "note": "required for catalog install; DISM auto-scans folder (help page method 2)" },
+        "target_msu_x64": "windows11.0-kb5132061-x64_aedc878e9e078df2ec7e2cfb98dd5b21831cdbcc.msu",
+        "prereq": "guest must have the Sept 22 2026 or later update (such as KB5124010); guest at 26300.9457 - verify from DISM attempt, install KB5124010 route first if the gate fires",
+        "dotnet_kb": { "value": "none", "verified_by": "Nov 2026 MSRC CVE feed (fetch_patch_tuesday_cves 2026-Nov) contains no .NET Framework CVE and no .NET product KB -> no Nov .NET security rollup shipped; guest .NET release 533509 predates Dec KB5137299 and therefore IS the November-correct .NET state. Optional residual check: one catalog query '2026-11 Cumulative Update for .NET Framework' at throttle-free time." }
+      },
+      "w1n_wu_evidence": "guest 26300 WU feed (2026-12-10 IUpdateSearcher) offered: 2026-12 .NET Framework Security Update (KB5137299); 2026-12 Security Update (KB5143579) (26300.10251) - superseded November LKUs are never offered by WU; offline MSU route required",
+      "dec_side_evidence": { "dec8_lcu_kb": "KB5135566", "dec8_ubr": 10248, "dec10_oob_kb": "KB5143579", "dec10_oob_ubr": 10251, "dec_dotnet_kb": "KB5137299", "note": "Dec 10 OOB is past the Dec 8 research target; .10251 evidence from WU feed + support page menu" },
+      "sku_server_2025": {
+        "ssu_kb": { "value": null, "fill_in": true, "where": "Nov 2026 CVRF server SSU row" },
+        "lcu_kb": { "value": null, "fill_in": true, "where": "Nov 2026 CVRF server LCU row" },
+        "expected_ubr": { "value": null, "fill_in": true },
+        "dotnet_kb": { "value": null, "fill_in": true }
+      }
+    },
+    "2026-12_diff_parity_nov19_preview": {
+      "description": "Matches the ghidriff analysis baseline used for dec_changes_nov19_to_dec8.md: Nov 19 2026 preview (non-security) applied. Facts grounded from support.microsoft.com menu (2026-12-10): KB5132057 = OS Builds 26300.10075 and 26200.10075 (no 26100 row published that month).",
+      "sku_client_win11": {
+        "ssu_kb": "KB5132688",
+        "lcu_kb": "KB5132057",
+        "expected_ubr": 10075,
+        "dotnet_kb": { "value": null, "fill_in": true, "where": "Nov 2026 CVRF product section" }
+      }
+    },
+    "2026-12_current_target_dec8_lcu": {
+      "description": "The month under study (endpoint state for before/after pairing).",
+      "sku_client_win11": {
+        "ssu_kb": "KB5135565",
+        "lcu_kb": "KB5135566",
+        "expected_ubr": 10248,
+        "dotnet_kb": { "value": "KB5137299", "verified_by": "guest WU feed scan 2026-12 + catalog rows '2026-12 Cumulative Update for .NET Framework 3.5 and 4.8.1 for Windows 11, version 26H2' (x64 uuid 556e7fdd..., arm64 3c7763c9...)" }
+      }
+    }
+  },
+  "install_order": ["ssu", "lcu", "dotnet"],
+  "verification": {
+    "registry": "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion -> CurrentBuildNumber, UBR, DisplayVersion",
+    "dotnet_registry": "HKLM\\SOFTWARE\\Microsoft\\NET Framework Setup\\NDP\\v4\\Full -> Release",
+    "file_samples": {
+      "_comment": "Spot-check inner-file versions against the project kb*_fileinfo.csv rows after each install.",
+      "kb5135566_fileinfo.csv": { "status": "available_in_project", "sha256_columns": true },
+      "kb5132057_fileinfo.csv": { "status": "available_in_project", "sha256_columns": true }
+    }
+  },
+  "rollback": {
+    "preferred": "hyperv checkpoint restore - LCU uninstall is unreliable; always checkpoint before install phase",
+    "dotnet_note": ".NET Framework cumulative updates can be listed under Installed Updates in guest Settings as a secondary signal of what applied."
+  }
+}
