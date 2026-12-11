@@ -92,14 +92,21 @@ configuration. Do not change the port, re-generate the key, or re-run kdnet
 config utilities on your own initiative. If an attach fails, suspect the HOST side
 (stale kd process holding the port, kd-mcp stuck) — not the guest parameters.
 
-## Working config on this machine (validated + checkpointed `kdbg-verified`)
+## Working configs on this machine (validated + checkpointed)
 
-- VM: `Win11Poc` (Gen 2, Secure Boot off), external switch `KDNET`, bridged NIC IP `192.168.2.100`
-- Guest debug NIC IP: `192.168.2.101`
-- Connection string for every kd/windbg/kd-mcp attach:
-  `net:port=50035,key=39z62jesay7u1.3f6sxmnlawu4a.3088uwh3cz7w7.233wo7v16odgi`
+- VM `Win11Poc` (Gen 2, Secure Boot off), external switch `KDNET`, bridged NIC IP `192.168.2.100`
+  - Guest debug NIC IP: `192.168.2.101`
+  - Connection string for every kd/windbg/kd-mcp attach:
+    `net:port=50035,key=39z62jesay7u1.3f6sxmnlawu4a.3088uwh3cz7w7.233wo7v16odgi`
   (port + key from the user's `bcdedit /dbgsettings ... newkey` output — do not
   regenerate; ask the user if these ever look unfamiliar)
+- VM `WinSrv25` (Gen 2, Secure Boot off, same external switch, Domain Controller for domain
+  `LAB` — guest IP `192.168.2.112`), validated 2026-12-11 with boot-break + checklist + resume
+  - Server role: Service/Server + AD CVE lab target; guest logon `LAB\administrator`
+  - Connection string: `net:port=50036,key=75f8d.ece40.bcafe.665d6` (hostip 192.168.2.100, dhcp Yes)
+  - **Distinct port from Win11** on purpose: kd.exe binds one wildcard UDP port per session —
+    two simultaneous kernel sessions for the two VMs require separate ports (50035 / 50036).
+  - PS Direct into the DC requires DOMAIN creds (local SAM gone after promotion).
 
 ## Usage through the kd MCP tools
 

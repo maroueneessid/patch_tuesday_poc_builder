@@ -28,10 +28,14 @@
       "w1n_wu_evidence": "guest 26300 WU feed (2026-12-10 IUpdateSearcher) offered: 2026-12 .NET Framework Security Update (KB5137299); 2026-12 Security Update (KB5143579) (26300.10251) - superseded November LKUs are never offered by WU; offline MSU route required",
       "dec_side_evidence": { "dec8_lcu_kb": "KB5135566", "dec8_ubr": 10248, "dec10_oob_kb": "KB5143579", "dec10_oob_ubr": 10251, "dec_dotnet_kb": "KB5137299", "note": "Dec 10 OOB is past the Dec 8 research target; .10251 evidence from WU feed + support page menu" },
       "sku_server_2025": {
-        "ssu_kb": { "value": null, "fill_in": true, "where": "Nov 2026 CVRF server SSU row" },
-        "lcu_kb": { "value": null, "fill_in": true, "where": "Nov 2026 CVRF server LCU row" },
-        "expected_ubr": { "value": null, "fill_in": true },
-        "dotnet_kb": { "value": null, "fill_in": true }
+        "ssu_kb": { "value": "KB5131079", "verified_by": "bundled inside server LCU KB5131080; hotfix-visible post-install on WinSrv25 (2026-12-11)" },
+        "lcu_kb": { "value": "KB5131080", "verified_by": "KB5143580 help-page update-history: 'November 10, 2026-KB5131080 (OS Build 26100.33822)'; installed on WinSrv25 2026-12-11 via help-page MSUs (kb5043080.msu 509MB + kb5131080.msu 1982MB, single DISM both packages, exit 3010)" },
+        "expected_ubr": { "value": 33822, "verified_by": "help-page title + post-install registry + ntoskrnl.exe 10.0.26100.33822 on WinSrv25" },
+        "checkpoint_cu": { "kb": "KB5043080", "msu_x64": "windows11.0-kb5043080-x64_953449672073f8fb99badb4cc6d5d7849b9c83e8.msu" },
+        "target_msu_x64": "windows11.0-kb5131080-x64_3a6d5dabe658c5cef242dc6d8f0cefdfd8504e36.msu",
+        "oob_excluded": { "kb": "KB5136489", "ubr": 33828, "note": "Nov 13 out-of-band - excluded by security-only rule (same treatment as client-side Dec 10 OOB)" },
+        "dotnet_kb": { "value": "none", "verified_by": "Nov 2026 MSRC CVE feed has zero .NET Framework CVEs/product KBs -> no Nov .NET rollup; server .NET release 533320 predates Dec server rollup KB5137282 and IS the November-correct state" },
+        "prestate_note": "server sat at Jan 2026 security state (26100.32230, last SUs KB5072725/KB5073379 on 2026-01-14); Nov CU applied directly (cumulative) 2026-12-11"
       }
     },
     "2026-12_diff_parity_nov19_preview": {
@@ -50,6 +54,12 @@
         "lcu_kb": "KB5135566",
         "expected_ubr": 10248,
         "dotnet_kb": { "value": "KB5137299", "verified_by": "guest WU feed scan 2026-12 + catalog rows '2026-12 Cumulative Update for .NET Framework 3.5 and 4.8.1 for Windows 11, version 26H2' (x64 uuid 556e7fdd..., arm64 3c7763c9...)" }
+      },
+      "sku_server_2025": {
+        "lcu_kb": { "value": "KB5134635", "verified_by": "KB5143580 help-page history: 'December 8, 2026-KB5134635 (OS Build 26100.34029)'" },
+        "oob_note": { "value": "KB5143580 (26100.34034) is the Dec 10 out-of-band; install Dec-8 security CU first, OOB only if the January research target requires it" },
+        "dotnet_kb": { "value": "KB5137282", "verified_by": "WinSrv25 WU feed scan 2026-12: '2026-12 .NET Framework Security Update (KB5137282)' 185MB" },
+        "feed_row": { "value": "KB5143580 (26100.34034)", "note": "WU feed shows the OOB composition (MaxDownloadSize 22GB = composition inflation; real msu pairs smaller - HEAD before download)" }
       }
     }
   },

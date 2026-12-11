@@ -7,14 +7,35 @@ description: Controlled security-only Windows update ladder for lab VMs — pin 
 
 Verified end-to-end on the Win11 lab VM (2026-12-11): checkpoint-restore → fetch → install →
 reboot → recheck (26300.9457 → 26300.9974, ntoskrnl.exe 10.0.26100.9974, KB5132061+KB5132688).
+Also verified on WinSrv25 (2026-12-11): 26100.32230 (Jan 2026 state) → 26100.33822, KB5131080+KB5131079,
+ntoskrnl.exe 10.0.26100.33822, kdnet provisioned on port 50036.
 
-**Self-contained skill**: the `update-ladder/` subfolder carries all scripts and deploys
-together with this SKILL.md. It ships **no live state** — `update-ladder/kb_manifest.json`
-is intentionally absent; `example/kb_manifest.2026-12.example.json` shows the record
-format + grounding style of a fully-grounded instance. All `update-ladder/...` paths below
-are relative to this skill's root — where the tooling is deployed, the tooling lives beside it.
-For a live run, start with `make_baseline_manifest.py <YYYY-MM>` (writes into
-`update-ladder/manifests/` inside the tool tree), then ground its KB fields via the recipes.
+## Lab machine inventory
+
+| | Win11 | WinSrv25 |
+|---|---|---|
+| Role | client/workstation CVEs, PoC host | **Service/Server + Active Directory CVEs** (Domain Controller, domain `LAB`) |
+| Arch/build | x64, 26100/26200/26300 family | x64, **26100 family, server SKU** (display label "24H2") |
+| Guest IP | 192.168.2.110 | 192.168.2.112 (external switch `KDNET`) |
+| Logon | env-resolved hyperv credentials | `LAB\administrator` / `p@ssword123` (LAB-ONLY default, per lab owner) |
+| Update policy | `NoAutoUpdate=1` policy pin while holding baseline (reversible) | **policy `NoAutoUpdate=1` + `wuauserv` Disabled** (forceful, per lab owner; re-enable by removing policy + `Set-Service wuauserv -StartupType Manual`) |
+| kdnet | port 50035 (see hyperv-kdnet-kd-mcp skill record) | port 50036, `net:port=50036,key=75f8d.ece40.bcafe.665d6` |
+| Baseline 2026-12-11 | 26300.9974 checkpoint `baseline-nov2026-9974` | 26100.33822 checkpoint `baseline-2026-11-33822` |
+| Rollback chain | `update-ladder-pre-install-nov2026` → `update-ladder-pre-nov2026` | `update-ladder-pre-install-2026-11-server` → `winsrv25-pre-provisioning` |
+
+Server notes (WinSrv25 = Domain Controller):
+- **PowerShell Direct (every hyperv_guest_* tool) needs DOMAIN creds** on a DC — the local SAM is
+  gone after promotion; unqualified `Administrator` fails with "The credential is invalid". Use
+  `LAB\administrator`. Guest calls can transiently fail auth immediately after a reboot — wait
+  for the directory services to come up (~2 min) and retry once.
+- **Is it a DC?** port 88 (Kerberos) listening on the guest = AD hosted there; member servers
+  don't listen on 88. This is the quick discriminator for the local-vs-domain credential question.
+- Server KB discovery: same tools work — WU COM scan on the guest shows only the superseding
+  server set; the month's server LCU comes from the current server LCU's help-page history table
+  (`support.microsoft.com/help/<serverLCU>` links: `December 10, 2026—KB5143580 (OS Build 26100.34034)`
+  style lines) and from `support.microsoft.com/help/<serverLCU>` direct CDN msu links, identical
+  `catalog.sf.dl.delivery.mp.microsoft.com` pattern as client.
+- Server .NET rollups follow the same no-rollup-some-months rule as client (Nov 2026: none).
 
 ## Reproducibility contract (every month, no exceptions)
 
@@ -25,13 +46,12 @@ For a live run, start with `make_baseline_manifest.py <YYYY-MM>` (writes into
   2. baseline = **M-1 security state** (the "before" side) — year rollover automatic
      (M=`01` → baseline = December of the *previous* year; verified: `2027-01 → 2026-12`,
      `2026-01 → 2025-12`).
-- **Manifest lifecycle**: never hand-edit KB ids; run
+- **Manifest regeneration**: never hand-edit KB ids; run
   `python update-ladder/scripts/make_baseline_manifest.py <YYYY-MM>` which writes
-  `update-ladder/manifests/baseline-<YYYY-MM>.json` with discovery recipes for every KB field
-  (the generator creates the manifests dir on demand; the skill ships none). Ground each field
-  via its recipe (CVE feed → catalog search → help-page links), recording `value` + verified_by.
-  That per-month manifest *is* the working instance for its lifecycle
-  (see `example/kb_manifest.2026-12.example.json` for the grounding style expected).
+  `update-ladder/manifests/baseline-<YYYY-MM>.json` with discovery recipes for every KB field.
+  Ground each field via its recipe (CVE feed → catalog search → help-page links), recording
+  `value` + verified_by. `update-ladder/kb_manifest.json` stays the *current working instance*
+  (the active research month's grounded manifest).
 - The MSU ladder (checkpoint → fetch → install → reboot → recheck → pin) is identical for any
   month; only the manifest inputs differ.
 
@@ -55,9 +75,8 @@ For a live run, start with `make_baseline_manifest.py <YYYY-MM>` (writes into
 ## Step 0 — Determine target KB set (evidence-gated)
 
 - Source of truth: the Patch Tuesday outputs in the workspace root (`cves_<YYYY_MMM>.md`,
-  `cve_file_mapping.md`) + the per-month generated manifest
-  `update-ladder/manifests/baseline-<YYYY-MM>.json` (starts as discovery recipes; becomes
-  fact-bearing as you ground it). Format reference: `example/kb_manifest.2026-12.example.json`.
+  `cve_file_mapping.md`) + `update-ladder/kb_manifest.json` (verified KB ids, expected UBR,
+  grounding notes).
 - Cross-check candidates against reality:
   - Catalog search (throttles — see pitfalls): `python update-ladder/scripts/catalog_download.py <outdir> search <KB>`
     gives rows incl. the exact build revision in the title, e.g. `2026-11 ... (KB5132061) (26300.9974)`.
@@ -67,7 +86,7 @@ For a live run, start with `make_baseline_manifest.py <YYYY-MM>` (writes into
   (a shipped .NET rollup always carries at least one attached .NET CVE). Verified example: Nov
   2026 → no .NET rollup; Dec 2026 → `KB5137299` (title format: `2026-12 Cumulative Update for
   .NET Framework 3.5 and 4.8.1 for Windows 11, version 26H2 (KB5137299)`).
-- Record every discovered fact into that per-month manifest before relying on it.
+- Record every discovered fact into `kb_manifest.json` before relying on it.
 
 ## Step 1 — MSU acquisition (verified paths, in order of reliability)
 
@@ -186,10 +205,8 @@ Get-Content C:\update-staging\step.log -Tail N ; Get-Process stepproc -ErrorActi
 
 ## Bookkeeping
 
-- `update-ladder/manifests/baseline-<YYYY-MM>.json` = the live working instance per month
-  (created by the generator; grounded via its recipes; never hand-edited KB ids). The skill
-  ships only `example/kb_manifest.2026-12.example.json` as a format/grounding reference — no
-  live state deploys with the skill.
+- `update-ladder/manifests/baseline-<YYYY-MM>.json` = generated per research request (generator
+  script); `update-ladder/kb_manifest.json` = the current working (grounded) instance.
 - One attempt record per guest cycle (manual `attempts/attempt-NNN.json`, seven fields) when the
   pocsmith MCP is absent.
 - Supporting scripts live in `update-ladder/scripts/` (catalog_download, inventory, install_baseline,

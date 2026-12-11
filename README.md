@@ -23,9 +23,12 @@ ghidra-mcp bridge                             open_project → load_program → 
 <BASE>/Analysis/<CVE-CHAIN>/                  findings per vulnerability-research-methodology
         ↓
 hyperv-mcp + kd-mcp                           dynamic validation of PoC ideas on Win11Poc
+        ↑  machine state
+win-msu-management skill (update-ladder)      pin lab VM to any chosen patch-Tuesday baseline
 ```
 
-Component inventory: `ghidriff/` (diffing scripts + README), `skills/` (five agent skills),
+Component inventory: `ghidriff/` (diffing scripts + README), `skills/` (seven agent skills —
+`win-msu-management` additionally bundles its `update-ladder/` tooling),
 `mcp_server/` (patch-tuesday triage, ghidra-mcp bridge, hyperv-mcp, kd-mcp).
 Removed: `bindiff_analysis` server, `ghidra_headless_batch_analyzer_docker`.
 The removed components' scripts live in git history if ever needed again.
@@ -97,7 +100,8 @@ docker pull ghcr.io/clearbluejar/ghidriff:latest
    (project `.agents/skills/` or global `~/.agents/skills/`). They are the operational
    manual: `ghidriff-pipeline` (master workflow), `ghidra-mcp` (server usage),
    `vulnerability-research-methodology`, `patcht-tuesday-triage-skill`,
-   `hyperv-kdnet-kd-mcp` (dynamic testing).
+   `hyperv-kdnet-kd-mcp` (dynamic testing), `cve-poc-dev` (PoC development rules),
+   `win-msu-management` (controlled Windows security-update ladder).
 
 Python deps for the MCP servers (host side): `pip install requests beautifulsoup4 pefile chromadb openai mcp`.
 Optional: LM Studio at `http://localhost:1234` for PE-index embedding.
@@ -117,6 +121,12 @@ Optional: LM Studio at `http://localhost:1234` for PE-index embedding.
 5. Triage the `.ghidriff.md` / `json/*.ghidriff.json` per `vulnerability-research-methodology`
    (Tier 0 = the Added section); write findings into `<BASE>/Analysis/<CVE_CHAIN>/`.
 6. When a PoC needs a live machine: hyperv/kd per `hyperv-kdnet-kd-mcp`.
+7. When the machine must match a chosen patch level first: `skills/win-msu-management/` —
+   `python skills/win-msu-management/update-ladder/scripts/make_baseline_manifest.py <YYYY-MM>` (request month M →
+   baseline M-1, year rollover automatic) → ground KB ids via the generated recipes →
+   checkpoint → fetch → install → recheck per that skill. Month-neutral:
+   scripts contain no hard-coded months; the skill ships its own `update-ladder/` tooling
+   (all ladder scripts + manifest), so deploying the skill carries the tooling along.
 
 ## Environment variables
 
